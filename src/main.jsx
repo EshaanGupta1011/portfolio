@@ -1,13 +1,15 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { HashRouter } from "react-router-dom";
+import { createHashRouter, RouterProvider } from "react-router-dom";
+import "./styles/site.css";
+import "./styles/motion.css";
+import { startMotion } from "./motion";
+import routes from "./App";
 
-import Routes from "./Routes"; // Import your Routes component
+startMotion();
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
-    <HashRouter>
-      <Routes />
-    </HashRouter>
+    <RouterProvider router={createHashRouter(routes)} />
   </StrictMode>
 );
