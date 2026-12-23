@@ -1,51 +1,61 @@
 import { useState } from "react";
 
-const ContactForm = () => {
-  const [state, setState] = useState("idle");
+const address = "eshaan.gupta.33@gmail.com";
+// Phones hand email links straight to the mail app. Many computers have no mail app set up, so Gmail leads there.
+const onPhone = window.matchMedia("(pointer: coarse)").matches;
 
-  const send = async (e) => {
+const notes = {
+  gmail: "Your message is open in Gmail. Press send there and it comes straight to me.",
+  blocked: "Your browser blocked the Gmail tab. Allow pop-ups, or copy my address below.",
+  app: "Your message should now be open in your email app. If nothing opened, copy my address below.",
+};
+
+const ContactForm = () => {
+  const [note, setNote] = useState(null);
+  const [copied, setCopied] = useState(null);
+
+  const write = (e) => {
     e.preventDefault();
-    const form = e.currentTarget;
-    setState("sending");
-    try {
-      const { default: emailjs } = await import("@emailjs/browser");
-      await emailjs.sendForm(
-        import.meta.env.VITE_EMAILJS_SERVICE_ID,
-        import.meta.env.VITE_EMAILJS_TEMPLATE_ID,
-        form,
-        { publicKey: import.meta.env.VITE_EMAILJS_PUBLIC_KEY }
-      );
-      setState("sent");
-    } catch {
-      setState("failed");
+    const data = new FormData(e.currentTarget);
+    const name = data.get("name").trim();
+    const subject = encodeURIComponent(`Hello from ${name}`);
+    const body = encodeURIComponent(`${data.get("message").trim()}\n\n${name}`.replace(/\r?\n/g, "\r\n"));
+    if (e.nativeEvent.submitter?.value === "gmail") {
+      const tab = window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${address}&su=${subject}&body=${body}`, "_blank");
+      if (tab) tab.opener = null;
+      setNote(tab ? "gmail" : "blocked");
+    } else {
+      window.location.href = `mailto:${address}?subject=${subject}&body=${body}`;
+      setNote("app");
     }
   };
 
-  if (state === "sent") {
-    return (
-      <div className="sent" role="status">
-        <h3>Thank you for reaching out.</h3>
-        <p>I’ll reply shortly.</p>
-        <button type="button" className="pill" onClick={() => setState("idle")}>Write another</button>
-      </div>
-    );
-  }
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopied("Copied");
+    } catch {
+      setCopied("Select the address to copy it");
+    }
+    setTimeout(() => setCopied(null), 2500);
+  };
+
+  const gmail = <button key="gmail" type="submit" value="gmail" className={onPhone ? "pill line" : "pill"}>Send with Gmail</button>;
+  const app = <button key="app" type="submit" value="app" className={onPhone ? "pill" : "pill line"}>Use my email app</button>;
 
   return (
-    <form className="form" onSubmit={send}>
-      <input type="hidden" name="contact_number" value="697483" />
-      <label htmlFor="user_name">Your name</label>
-      <input id="user_name" name="user_name" type="text" autoComplete="name" required />
-      <label htmlFor="user_email">Your email</label>
-      <input id="user_email" name="user_email" type="email" autoComplete="email" required />
+    <form className="form" onSubmit={write}>
+      <label htmlFor="name">Your name</label>
+      <input id="name" name="name" type="text" autoComplete="name" maxLength="80" pattern=".*\S.*" title="Please enter your name" required />
       <label htmlFor="message">Your message</label>
-      <textarea id="message" name="message" rows="5" required />
-      {state === "failed" && (
-        <p className="error" role="alert">Your message wasn’t sent. Please try again, or message me on LinkedIn.</p>
-      )}
-      <button type="submit" className="pill" disabled={state === "sending"}>
-        {state === "sending" ? "Sending" : "Send message"}
-      </button>
+      <textarea id="message" name="message" rows="6" maxLength="1500" required />
+      <div className="form-send">{onPhone ? [app, gmail] : [gmail, app]}</div>
+      <p className="form-note" role="status">{note && notes[note]}</p>
+      <div className="form-address">
+        <span>Or write to me at</span>
+        <a href={`mailto:${address}`}>{address}</a>
+        <button type="button" onClick={copy} aria-live="polite">{copied || "Copy"}</button>
+      </div>
     </form>
   );
 };
